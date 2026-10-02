@@ -14,6 +14,7 @@ module Comm = Sync_peerjs.Make(struct
 module App = struct
   type entity = adventure
   type content = modif_kind
+  let transform = None
   let apply ~tsp adv kind f =
     let adv = { adv with updated = tsp } in
     match kind with

@@ -40,7 +40,7 @@ type ('a, 'content) message = {
 module type Db = sig
   type content
   val list: A.id -> (content modif list -> unit) -> unit
-  val register: content modif -> unit
+  val register: content modif -> (unit -> unit) -> unit
 end
 
 module type Comm = sig
@@ -58,6 +58,7 @@ end
 module type App = sig
   type entity
   type content
+  val transform : ((content -> (content -> unit) -> unit) * (content -> (content -> unit) -> unit)) option
   val apply: tsp:A.tsp -> entity -> content -> (entity -> unit) -> unit
   val finally: entity -> (entity -> unit) -> unit
   val load: A.id -> (entity option -> unit) -> unit

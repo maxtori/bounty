@@ -7,6 +7,12 @@ module Make(Db: Types.Db)(Comm: Types.Comm with type content = Db.content)
 
   type nonrec modif = Db.content modif
 
+  let fold f acc l cb =
+    let rec aux acc = function
+      | [] -> cb acc
+      | h :: tl -> f acc h @@ fun acc -> aux acc tl in
+    aux acc l
+
   let cache : (string, (string * modif list) list) Hashtbl.t = Hashtbl.create 10
 
   let add_cache (m: modif) =
@@ -32,21 +38,21 @@ module Make(Db: Types.Db)(Comm: Types.Comm with type content = Db.content)
         aux tl in
     aux indexes
 
-  let register m =
-    Db.register m;
-    add_cache m
+  let register m f =
+    Db.register m @@ fun () ->
+    add_cache m;
+    f ()
 
   let get_sync index =
     let l = Option.value ~default:[] @@ Hashtbl.find_opt cache index in
     List.map (fun (peer, l) -> peer, match l with [] -> 0 | h :: _ -> h.seq) l
 
-  let create ~id ~tsp ~entity content =
+  let create ~id ~tsp ~entity content f =
     let sync = get_sync entity in
     let origin = Comm.origin () in
     let seq = match List.assoc_opt origin sync with Some seq -> seq+1 | None -> 1 in
     let m = { id; entity; origin; seq; tsp; content } in
-    register m;
-    m
+    register m @@ fun () -> f m
 
   let rec apply acc l f = match l with
     | [] -> App.finally acc f
@@ -71,7 +77,9 @@ module Make(Db: Types.Db)(Comm: Types.Comm with type content = Db.content)
       let modifs = match base with [] -> l | _ -> List.sort_uniq compare_modif (base @ l) in
       App.load entity @@ function
       | None -> f None
-      | Some acc -> List.iter register l; apply acc modifs (fun acc -> f (Some acc))
+      | Some acc ->
+        fold (fun () m cb -> register m cb) () l @@ fun () ->
+        apply acc modifs (fun acc -> f (Some acc))
 
   let outdated ~entity sync =
     let s = get_sync entity in
@@ -82,16 +90,34 @@ module Make(Db: Types.Db)(Comm: Types.Comm with type content = Db.content)
 
   let sync_entity ~conn ~entity sync =
     let modifs = after ~entity (`sync sync) in
-    (match modifs with [] -> () | _ -> Comm.send ~conn ~entity (Modifs modifs));
+    (match modifs with
+     | [] -> ()
+     | _ ->
+       let g l = Comm.send ~conn ~entity (Modifs l) in
+       match App.transform with
+       | None -> g modifs
+       | Some (_, tr) ->
+         fold (fun acc m cb ->
+           tr m.content @@ fun content ->
+           cb (({ m with content }) :: acc)) [] modifs @@ fun l ->
+         g (List.rev l));
     Option.iter (fun sync -> Comm.send ~conn ~entity (Sync sync)) @@ outdated ~entity sync
 
   let listener (conn: Comm.conn) ({entity; kind}: _ message) = match kind with
     | Sync sync -> sync_entity ~conn ~entity sync
     | Modifs l ->
-      insert ~entity l @@ Option.iter (fun _ ->
-        App.hook entity;
-        let sync = get_sync entity in
-        Comm.send ~conn ~entity (Sync sync))
+      let g l =
+        insert ~entity l @@ Option.iter (fun _ ->
+          App.hook entity;
+          let sync = get_sync entity in
+          Comm.send ~conn ~entity (Sync sync)) in
+      (match App.transform with
+       | None -> g l
+       | Some (tr, _) ->
+         fold (fun acc m cb ->
+           tr m.content @@ fun content ->
+           cb ({m with content} :: acc)) [] l @@ fun l ->
+         g (List.rev l))
     | _ -> ()
 
   let listeners = ref SSet.empty
@@ -133,7 +159,7 @@ module Make(Db: Types.Db)(Comm: Types.Comm with type content = Db.content)
 
   let process ?listen ~id ~tsp acc content f =
     let entity = App.id acc in
-    let _ = create ~id ~tsp ~entity content in
+    create ~id ~tsp ~entity content @@ fun _ ->
     App.apply ~tsp acc content @@ fun acc ->
     App.finally acc @@ fun acc ->
     sync ?listen acc;

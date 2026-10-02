@@ -64,13 +64,14 @@ and push app =
     match modifs with
     | [] -> alert app "The adventure hasn't been changed"
     | _ ->
-      let modifs, _ = List.fold_left (fun (acc, tsp) kind ->
+      let@ modifs, _ = Back.fold (fun (acc, tsp) kind cb ->
         let kind = match kind with
           | Sailor (s: sailor) ->
             Sailor (Option.value ~default:s @@
                     List.find_opt (fun (sailor: sailor) -> sailor.id = s.id) adv.crew)
           | k -> k in
-        acc @ [ Back.create ~id:(id ()) ~tsp ~entity:adv.id kind ], Float.succ tsp
+        let@ m = Back.create ~id:(id ()) ~tsp ~entity:adv.id kind in
+        cb (acc @ [ m ], Float.succ tsp)
       ) ([], now ()) modifs in
       let@ adv = Back.apply old modifs in
       Back.sync adv;
