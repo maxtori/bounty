@@ -2,8 +2,8 @@
  (name bounty)
  (public_name bounty)
  (modules bounty)
- (preprocess (pps ppx_deriving_encoding ppx_deriving_jsoo))
- (libraries ez_api.encoding_js peerJS uuidm)
+ (preprocess (pps ppx_deriving_jsoo))
+ (libraries peerJS uuidm)
  (modes byte))
 
 (library

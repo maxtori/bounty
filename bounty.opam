@@ -9,12 +9,11 @@ doc: "https://github.com/maxtori/bounty"
 bug-reports: "https://github.com/maxtori/bounty/issues"
 depends: [
   "dune" {>= "3.24"}
-  "ez_api"
+  "uuidm"
   "ezjs_idb"
   "peerJS"
   "sync"
   "vue-ppx"
-  "ppx_deriving_encoding" {build}
   "ppx_deriving_jsoo" {build}
   "conf-npm" {build}
   "odoc" {with-doc}

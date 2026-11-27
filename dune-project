@@ -24,7 +24,6 @@
  (name bounty)
  (synopsis "bounty")
  (depends
-  ez_api ezjs_idb peerJS sync vue-ppx
-  (ppx_deriving_encoding :build)
+  uuidm ezjs_idb peerJS sync vue-ppx
   (ppx_deriving_jsoo :build)
   (conf-npm :build)))

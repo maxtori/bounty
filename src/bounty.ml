@@ -1,44 +1,44 @@
 let (let@) f p = f p
 
 module A = struct
-  type id = string [@@deriving encoding, jsoo]
-  type amount = int [@number] [@@deriving encoding, jsoo]
-  type tsp = float [@@deriving encoding, jsoo]
+  type id = string [@@deriving jsoo]
+  type amount = int [@number] [@@deriving jsoo]
+  type tsp = float [@@deriving jsoo]
 end
 
 type amount = {
   cents: int;
   str: string;
-} [@@deriving encoding, jsoo]
+} [@@deriving jsoo]
 
 type sailor = {
   id: A.id;
   peer: A.id option; [@opt]
   name: string;
-} [@@deriving encoding, jsoo]
+} [@@deriving jsoo]
 
-type crew = sailor list [@@deriving encoding, jsoo]
+type crew = sailor list [@@deriving jsoo]
 
 type share = {
   sailor: A.id;
   amount: amount;
-} [@@deriving encoding, jsoo]
+} [@@deriving jsoo]
 
 type weight = {
   sailor: A.id;
   weight: int;
-} [@@deriving encoding, jsoo]
+} [@@deriving jsoo]
 
 type shares =
   | Equal of A.id list
   | Weighted of weight list
   | Custom of share list
-[@@deriving encoding, jsoo {snake}]
+[@@deriving jsoo {snake}]
 
 type currency_change = {
   symbol: string;
   factor: float;
-} [@@deriving encoding, jsoo]
+} [@@deriving jsoo]
 
 type loot = {
   id: A.id;
@@ -51,7 +51,7 @@ type loot = {
   amount: amount;
   shares: shares;
   currency: currency_change option; [@opt]
-} [@@deriving encoding, jsoo {mut}]
+} [@@deriving jsoo {mut}]
 
 type adventure = {
   id: A.id;
@@ -61,7 +61,7 @@ type adventure = {
   crew: crew;
   loots: loot list;
   archived: bool;
-} [@@deriving encoding, jsoo {mut}]
+} [@@deriving jsoo {mut}]
 
 type modif_kind =
   | AdventureName of string
@@ -70,7 +70,7 @@ type modif_kind =
   | RemoveSailor of A.id
   | Loot of loot
   | RemoveLoot of A.id
-[@@deriving encoding, jsoo]
+[@@deriving jsoo]
 
 let id () =
   Uuidm.(to_string @@ v4_gen (Random.State.make_self_init ()) ())
@@ -154,8 +154,8 @@ let compare_adventure a1 a2 =
   if c <> 0 then c else
   let c = String.compare a1.id a2.id in
   if c <> 0 then c else
-  let s1 = EzEncoding.construct adventure_enc { a1 with loots=[] } in
-  let s2 = EzEncoding.construct adventure_enc { a2 with loots=[] } in
+  let s1 = Ezjs_min.(to_string @@ _JSON##stringify (adventure_to_jsoo { a1 with loots=[] })) in
+  let s2 = Ezjs_min.(to_string @@ _JSON##stringify (adventure_to_jsoo { a2 with loots=[] })) in
   String.compare s1 s2
 
 let compare_loot lt1 lt2 =
@@ -165,5 +165,5 @@ let compare_loot lt1 lt2 =
   if c <> 0 then c else
   let c = String.compare lt1.id lt2.id in
   if c <> 0 then c else
-  let s1, s2 = EzEncoding.construct loot_enc lt1, EzEncoding.construct loot_enc lt2 in
+  let s1, s2 = Ezjs_min.(to_string @@ _JSON##stringify (loot_to_jsoo lt1)), Ezjs_min.(to_string @@ _JSON##stringify (loot_to_jsoo lt2)) in
   String.compare s1 s2
